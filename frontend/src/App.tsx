@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react'
 import { Sidebar } from './components/Sidebar'
+import { AgenticWorkspace } from './components/AgenticWorkspace'
 import { MessageList } from './components/MessageList'
 import { ChatInput } from './components/ChatInput'
 import { Login } from './pages/Login'
 import { Register } from './pages/Register'
 import { useChat } from './hooks/useChat'
 import { useAuth } from './hooks/useAuth'
-import type { Agent, Provider, Model } from './types'
+import type { Agent, Provider, Model, WorkspaceMode } from './types'
 import './index.css'
 
 const API = 'http://localhost:8000'
@@ -41,6 +42,7 @@ export default function App() {
   const [agents, setAgents] = useState<Agent[]>([])
   const [models, setModels] = useState<Record<Provider, Model[]>>(DEFAULT_MODELS)
   const [selectedAgent, setSelectedAgent] = useState('')
+  const [mode, setMode] = useState<WorkspaceMode>('chat')
   const [provider, setProvider] = useState<Provider>('anthropic')
   const [apiKey, setApiKey] = useState('')
   const [selectedModel, setSelectedModel] = useState('claude-sonnet-4-6')
@@ -109,9 +111,61 @@ export default function App() {
     })
   }
 
+  const reloadAgents = async () => {
+    if (!token) return
+    const headers = { Authorization: `Bearer ${token}` }
+    const res = await fetch(`${API}/agents`, { headers })
+    if (!res.ok) return
+    const data = await res.json() as Agent[]
+    setAgents(data)
+    if (!data.find(a => a.id === selectedAgent) && data.length > 0) {
+      setSelectedAgent(data[0].id)
+    }
+  }
+
+  const handleCreateAgent = async (payload: {
+    name: string
+    description: string
+    icon: string
+    system_prompt: string
+  }) => {
+    if (!token) return
+    const res = await fetch(`${API}/agents`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) {
+      const err = await res.json()
+      window.alert(err.detail ?? 'Impossible de creer l\'agent')
+      return
+    }
+    await reloadAgents()
+  }
+
+  const handleDeleteAgent = async (agentId: string) => {
+    if (!token) return
+    const res = await fetch(`${API}/agents/${agentId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (!res.ok) {
+      const err = await res.json()
+      window.alert(err.detail ?? 'Impossible de supprimer cet agent')
+      return
+    }
+    if (selectedAgent === agentId) clear()
+    await reloadAgents()
+  }
+
   return (
     <div className="flex h-screen bg-[#0f0f11]">
       <Sidebar
+        mode={mode}
+        onModeChange={setMode}
         agents={agents}
         selectedAgent={selectedAgent}
         onSelectAgent={id => { setSelectedAgent(id); clear() }}
@@ -123,31 +177,54 @@ export default function App() {
         selectedModel={selectedModel}
         onSelectModel={setSelectedModel}
         onClear={clear}
+        onCreateAgent={handleCreateAgent}
+        onDeleteAgent={handleDeleteAgent}
         user={user}
         onLogout={logout}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="px-6 py-3 border-b border-zinc-800 flex items-center gap-3">
-          {currentAgent && (
-            <>
-              <span className="text-2xl">{currentAgent.icon}</span>
+        {mode === 'chat' ? (
+          <>
+            <header className="px-6 py-3 border-b border-zinc-800 flex items-center gap-3">
+              {currentAgent && (
+                <>
+                  <span className="text-2xl">{currentAgent.icon}</span>
+                  <div>
+                    <h2 className="text-white font-medium text-sm">{currentAgent.name}</h2>
+                    <p className="text-zinc-500 text-xs">{currentAgent.description}</p>
+                  </div>
+                </>
+              )}
+            </header>
+
+            <MessageList messages={messages} streaming={streaming} />
+
+            <ChatInput
+              onSend={handleSend}
+              disabled={streaming || !apiKey || !selectedAgent}
+              agentName={currentAgent?.name ?? ''}
+              agentIcon={currentAgent?.icon ?? ''}
+            />
+          </>
+        ) : (
+          <>
+            <header className="px-6 py-3 border-b border-zinc-800 flex items-center gap-3">
               <div>
-                <h2 className="text-white font-medium text-sm">{currentAgent.name}</h2>
-                <p className="text-zinc-500 text-xs">{currentAgent.description}</p>
+                <h2 className="text-white font-medium text-sm">Mode Agentic</h2>
+                <p className="text-zinc-500 text-xs">Projets multi-agents avec memoire et taches paralleles</p>
               </div>
-            </>
-          )}
-        </header>
-
-        <MessageList messages={messages} streaming={streaming} />
-
-        <ChatInput
-          onSend={handleSend}
-          disabled={streaming || !apiKey || !selectedAgent}
-          agentName={currentAgent?.name ?? ''}
-          agentIcon={currentAgent?.icon ?? ''}
-        />
+            </header>
+            <AgenticWorkspace
+              token={token}
+              agentsCatalog={agents}
+              provider={provider}
+              apiKey={apiKey}
+              model={selectedModel}
+              onCreateAgent={handleCreateAgent}
+            />
+          </>
+        )}
       </div>
     </div>
   )

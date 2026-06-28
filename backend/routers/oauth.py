@@ -1,5 +1,6 @@
 import os
 import secrets
+from pathlib import Path
 from urllib.parse import urlencode
 
 import httpx
@@ -14,7 +15,7 @@ from auth.users import get_jwt_strategy
 from db.database import get_async_session
 from db.models import User
 
-load_dotenv()
+load_dotenv(dotenv_path=Path(__file__).resolve().parents[2] / ".env", override=True)
 
 router = APIRouter(prefix="/auth/github", tags=["auth"])
 
@@ -43,7 +44,10 @@ def _get_oauth_settings() -> tuple[str, str, str, str]:
 
 @router.get("/login")
 async def github_login():
-    client_id, _, callback_url, _ = _get_oauth_settings()
+    try:
+        client_id, _, callback_url, frontend_url = _get_oauth_settings()
+    except HTTPException:
+        return RedirectResponse("http://localhost:5173/?oauth_error=oauth_not_configured")
 
     params = urlencode(
         {
@@ -61,7 +65,10 @@ async def github_callback(
     code: str = Query(...),
     session: AsyncSession = Depends(get_async_session),
 ):
-    client_id, client_secret, callback_url, frontend_url = _get_oauth_settings()
+    try:
+        client_id, client_secret, callback_url, frontend_url = _get_oauth_settings()
+    except HTTPException:
+        return RedirectResponse("http://localhost:5173/?oauth_error=oauth_not_configured")
 
     async with httpx.AsyncClient(timeout=15.0) as client:
         token_response = await client.post(

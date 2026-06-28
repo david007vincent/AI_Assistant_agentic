@@ -1,5 +1,6 @@
 import uuid
 import os
+from pathlib import Path
 from typing import AsyncGenerator
 
 from fastapi import Depends
@@ -12,7 +13,7 @@ from dotenv import load_dotenv
 from db.database import get_async_session
 from db.models import User
 
-load_dotenv()
+load_dotenv(dotenv_path=Path(__file__).resolve().parents[2] / ".env", override=True)
 
 SECRET = os.getenv("JWT_SECRET", "CHANGE-THIS-SECRET-IN-PRODUCTION-USE-ENV-VAR")
 

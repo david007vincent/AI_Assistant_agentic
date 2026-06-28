@@ -1,4 +1,5 @@
 import json
+import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends, Query
@@ -6,13 +7,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi_users import schemas
 
 from agents.definitions import AGENTS
+from agents.service import find_user_agent
 from auth.users import auth_backend, current_active_user, fastapi_users
-from db.database import create_db
+from db.database import async_session_maker, create_db
 from db.models import User
-from providers.anthropic import AnthropicProvider
-from providers.openai import OpenAIProvider
+from providers.factory import get_provider
+from routers.agents import router as agents_router
 from routers.chat import router as chat_router
 from routers.oauth import router as oauth_router
+from routers.projects import router as projects_router
 
 
 @asynccontextmanager
@@ -32,7 +35,7 @@ app.add_middleware(
 )
 
 
-class UserRead(schemas.BaseUser[int]):
+class UserRead(schemas.BaseUser[uuid.UUID]):
     full_name: str | None = None
     role: str = "user"
 
@@ -60,31 +63,10 @@ app.include_router(
     prefix="/users",
     tags=["users"],
 )
+app.include_router(agents_router)
 app.include_router(chat_router)
 app.include_router(oauth_router)
-
-
-_provider_instances: dict = {}
-
-
-def get_provider(provider: str, api_key: str):
-    key = f"{provider}:{api_key}"
-    if key not in _provider_instances:
-        if provider == "anthropic":
-            _provider_instances[key] = AnthropicProvider(api_key)
-        elif provider == "openai":
-            _provider_instances[key] = OpenAIProvider(api_key)
-        else:
-            raise ValueError(f"Provider inconnu: {provider}")
-    return _provider_instances[key]
-
-
-@app.get("/agents")
-def list_agents(user: User = Depends(current_active_user)):
-    return [
-        {"id": a.id, "name": a.name, "description": a.description, "icon": a.icon}
-        for a in AGENTS.values()
-    ]
+app.include_router(projects_router)
 
 
 @app.get("/models")
@@ -135,19 +117,27 @@ async def websocket_chat(
                 )
                 continue
 
-            agent = AGENTS.get(agent_id)
-            if not agent:
-                await websocket.send_text(
-                    json.dumps({"type": "error", "content": f"Agent inconnu: {agent_id}"})
-                )
-                continue
+            user_id = data.get("sub")
+            async with async_session_maker() as session:
+                user_agent = await find_user_agent(user_id, agent_id, session)
+
+            if user_agent:
+                prompt = user_agent.system_prompt
+            else:
+                legacy = AGENTS.get(agent_id)
+                if not legacy:
+                    await websocket.send_text(
+                        json.dumps({"type": "error", "content": f"Agent inconnu: {agent_id}"})
+                    )
+                    continue
+                prompt = legacy.system_prompt
 
             try:
                 provider = get_provider(provider_name, api_key)
                 default_model = "claude-sonnet-4-6" if provider_name == "anthropic" else "gpt-4o"
                 async for chunk in provider.stream(
                     messages=messages,
-                    system=agent.system_prompt,
+                    system=prompt,
                     model=model or default_model,
                 ):
                     await websocket.send_text(json.dumps({"type": "chunk", "content": chunk}))

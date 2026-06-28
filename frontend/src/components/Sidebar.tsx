@@ -1,7 +1,10 @@
+import { useState } from 'react'
 import type { AuthUser } from '../hooks/useAuth'
-import type { Agent, Provider, Model } from '../types'
+import type { Agent, Provider, Model, WorkspaceMode } from '../types'
 
 interface Props {
+  mode: WorkspaceMode
+  onModeChange: (m: WorkspaceMode) => void
   agents: Agent[]
   selectedAgent: string
   onSelectAgent: (id: string) => void
@@ -15,9 +18,18 @@ interface Props {
   selectedModel: string
   onSelectModel: (m: string) => void
   onClear: () => void
+  onCreateAgent: (payload: {
+    name: string
+    description: string
+    icon: string
+    system_prompt: string
+  }) => Promise<void>
+  onDeleteAgent: (id: string) => Promise<void>
 }
 
 export function Sidebar({
+  mode,
+  onModeChange,
   agents,
   selectedAgent,
   onSelectAgent,
@@ -29,14 +41,68 @@ export function Sidebar({
   selectedModel,
   onSelectModel,
   onClear,
+  onCreateAgent,
+  onDeleteAgent,
   user,
   onLogout,
 }: Props) {
+  const [newAgentName, setNewAgentName] = useState('')
+  const [newAgentDescription, setNewAgentDescription] = useState('')
+  const [newAgentIcon, setNewAgentIcon] = useState('🤖')
+  const [newAgentPrompt, setNewAgentPrompt] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const handleCreateAgent = async () => {
+    if (!newAgentName.trim() || !newAgentPrompt.trim()) return
+    setBusy(true)
+    try {
+      await onCreateAgent({
+        name: newAgentName,
+        description: newAgentDescription,
+        icon: newAgentIcon || '🤖',
+        system_prompt: newAgentPrompt,
+      })
+      setNewAgentName('')
+      setNewAgentDescription('')
+      setNewAgentIcon('🤖')
+      setNewAgentPrompt('')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleDeleteAgent = async (id: string) => {
+    setBusy(true)
+    try {
+      await onDeleteAgent(id)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <aside className="w-64 bg-[#18181b] border-r border-zinc-800 flex flex-col h-full">
       <div className="p-4 border-b border-zinc-800">
         <h1 className="text-white font-semibold text-lg">AI Assistant</h1>
         <p className="text-zinc-400 text-xs mt-0.5">Multi-Agent</p>
+        <div className="flex gap-2 mt-3">
+          {([
+            { id: 'chat', label: 'Chat' },
+            { id: 'agentic', label: 'Mode Agentic' },
+          ] as const).map(item => (
+            <button
+              key={item.id}
+              onClick={() => onModeChange(item.id)}
+              className={`flex-1 py-1.5 rounded text-xs font-medium transition-colors ${
+                mode === item.id
+                  ? 'bg-violet-600 text-white'
+                  : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="p-4 border-b border-zinc-800 space-y-3">
@@ -98,26 +164,73 @@ export function Sidebar({
         </label>
         <div className="mt-2 space-y-1">
           {agents.map(agent => (
-            <button
+            <div
               key={agent.id}
-              onClick={() => onSelectAgent(agent.id)}
               className={`w-full text-left px-3 py-2.5 rounded-lg transition-colors ${
                 selectedAgent === agent.id
                   ? 'bg-violet-600/20 border border-violet-600/40 text-white'
                   : 'hover:bg-zinc-800 text-zinc-300'
               }`}
             >
-              <div className="flex items-center gap-2">
-                <span className="text-lg">{agent.icon}</span>
-                <div>
-                  <div className="text-sm font-medium">{agent.name}</div>
-                  <div className="text-xs text-zinc-500 leading-tight mt-0.5">
-                    {agent.description}
+              <div className="flex items-start gap-2 justify-between">
+                <button onClick={() => onSelectAgent(agent.id)} className="text-left flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg">{agent.icon}</span>
+                    <div>
+                      <div className="text-sm font-medium">{agent.name}</div>
+                      <div className="text-xs text-zinc-500 leading-tight mt-0.5">
+                        {agent.description}
+                      </div>
+                    </div>
                   </div>
-                </div>
+                </button>
+                <button
+                  onClick={() => handleDeleteAgent(agent.id)}
+                  disabled={busy || agents.length <= 1}
+                  className="text-zinc-500 hover:text-red-400 disabled:opacity-40 text-xs"
+                  title="Supprimer cet agent"
+                >
+                  Suppr.
+                </button>
               </div>
-            </button>
+            </div>
           ))}
+        </div>
+
+        <div className="mt-4 border border-zinc-800 rounded-lg p-2 space-y-2 bg-zinc-900/40">
+          <div className="text-xs text-zinc-400">Nouvel agent</div>
+          <input
+            value={newAgentName}
+            onChange={e => setNewAgentName(e.target.value)}
+            placeholder="Nom"
+            className="w-full bg-zinc-900 border border-zinc-700 rounded px-2 py-1.5 text-xs text-white"
+          />
+          <input
+            value={newAgentDescription}
+            onChange={e => setNewAgentDescription(e.target.value)}
+            placeholder="Description"
+            className="w-full bg-zinc-900 border border-zinc-700 rounded px-2 py-1.5 text-xs text-white"
+          />
+          <input
+            value={newAgentIcon}
+            onChange={e => setNewAgentIcon(e.target.value)}
+            placeholder="Emoji"
+            className="w-full bg-zinc-900 border border-zinc-700 rounded px-2 py-1.5 text-xs text-white"
+          />
+          <textarea
+            value={newAgentPrompt}
+            onChange={e => setNewAgentPrompt(e.target.value)}
+            placeholder="System prompt"
+            rows={4}
+            className="w-full bg-zinc-900 border border-zinc-700 rounded px-2 py-1.5 text-xs text-white"
+          />
+          <button
+            onClick={handleCreateAgent}
+            disabled={busy || !newAgentName.trim() || !newAgentPrompt.trim()}
+            className="w-full py-1.5 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white rounded text-xs"
+          >
+            Creer agent
+          </button>
         </div>
       </div>
 

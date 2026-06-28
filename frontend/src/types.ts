@@ -3,6 +3,7 @@ export interface Agent {
   name: string
   description: string
   icon: string
+  system_prompt?: string
 }
 
 export interface Model {
@@ -20,3 +21,35 @@ export interface Message {
 }
 
 export type Provider = 'anthropic' | 'openai'
+
+export type WorkspaceMode = 'chat' | 'agentic'
+
+export interface ProjectSummary {
+  id: string
+  name: string
+  description: string
+  created_at: string
+  updated_at: string
+}
+
+export interface ProjectAgent {
+  id: string
+  agent_id: string
+  role_hint: string
+  memory: string
+}
+
+export interface ProjectTask {
+  id: string
+  title: string
+  description: string
+  status: 'pending' | 'running' | 'done' | 'failed'
+  output: string
+  assigned_agent_id: string | null
+  updated_at: string
+}
+
+export interface ProjectDetail extends ProjectSummary {
+  agents: ProjectAgent[]
+  tasks: ProjectTask[]
+}
