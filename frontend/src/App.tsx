@@ -18,6 +18,10 @@ const DEFAULT_MODELS: Record<Provider, Model[]> = {
     { id: 'claude-opus-4-5', name: 'Claude Opus 4.5' },
     { id: 'claude-haiku-4-5-20251001', name: 'Claude Haiku 4.5' },
   ],
+  anthropic_subscription: [
+    { id: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6' },
+    { id: 'claude-opus-4-5', name: 'Claude Opus 4.5' },
+  ],
   openai: [
     { id: 'gpt-4o', name: 'GPT-4o' },
     { id: 'gpt-4o-mini', name: 'GPT-4o Mini' },
@@ -202,7 +206,7 @@ export default function App() {
 
             <ChatInput
               onSend={handleSend}
-              disabled={streaming || !apiKey || !selectedAgent}
+              disabled={streaming || (provider !== 'anthropic_subscription' && !apiKey) || !selectedAgent}
               agentName={currentAgent?.name ?? ''}
               agentIcon={currentAgent?.icon ?? ''}
             />

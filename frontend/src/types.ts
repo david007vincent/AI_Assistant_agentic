@@ -20,7 +20,7 @@ export interface Message {
   agentIcon?: string
 }
 
-export type Provider = 'anthropic' | 'openai'
+export type Provider = 'anthropic' | 'openai' | 'anthropic_subscription'
 
 export type WorkspaceMode = 'chat' | 'agentic'
 

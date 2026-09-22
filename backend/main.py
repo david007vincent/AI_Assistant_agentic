@@ -77,6 +77,10 @@ def list_models(user: User = Depends(current_active_user)):
             {"id": "claude-opus-4-5", "name": "Claude Opus 4.5"},
             {"id": "claude-haiku-4-5-20251001", "name": "Claude Haiku 4.5"},
         ],
+        "anthropic_subscription": [
+            {"id": "claude-sonnet-4-6", "name": "Claude Sonnet 4.6"},
+            {"id": "claude-opus-4-5", "name": "Claude Opus 4.5"},
+        ],
         "openai": [
             {"id": "gpt-4o", "name": "GPT-4o"},
             {"id": "gpt-4o-mini", "name": "GPT-4o Mini"},
@@ -111,7 +115,7 @@ async def websocket_chat(
             model = payload.get("model", "")
             messages = payload.get("messages", [])
 
-            if not api_key:
+            if not api_key and provider_name != "anthropic_subscription":
                 await websocket.send_text(
                     json.dumps({"type": "error", "content": "Clé API manquante"})
                 )
@@ -134,7 +138,10 @@ async def websocket_chat(
 
             try:
                 provider = get_provider(provider_name, api_key)
-                default_model = "claude-sonnet-4-6" if provider_name == "anthropic" else "gpt-4o"
+                if provider_name in ("anthropic", "anthropic_subscription"):
+                    default_model = "claude-sonnet-4-6"
+                else:
+                    default_model = "gpt-4o"
                 async for chunk in provider.stream(
                     messages=messages,
                     system=prompt,

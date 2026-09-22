@@ -110,35 +110,41 @@ export function Sidebar({
           <label className="text-zinc-400 text-xs font-medium uppercase tracking-wider">
             Provider
           </label>
-          <div className="flex gap-2 mt-2">
-            {(['anthropic', 'openai'] as Provider[]).map(p => (
+          <div className="flex flex-col gap-1 mt-2">
+            {([
+              { id: 'anthropic', label: 'Anthropic (clé API)' },
+              { id: 'openai', label: 'OpenAI (clé API)' },
+              { id: 'anthropic_subscription', label: 'Claude (mon abonnement)' },
+            ] as { id: Provider; label: string }[]).map(p => (
               <button
-                key={p}
-                onClick={() => onSelectProvider(p)}
-                className={`flex-1 py-1.5 rounded text-xs font-medium transition-colors ${
-                  provider === p
+                key={p.id}
+                onClick={() => onSelectProvider(p.id)}
+                className={`w-full py-1.5 rounded text-xs font-medium transition-colors ${
+                  provider === p.id
                     ? 'bg-violet-600 text-white'
                     : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'
                 }`}
               >
-                {p === 'anthropic' ? 'Anthropic' : 'OpenAI'}
+                {p.label}
               </button>
             ))}
           </div>
         </div>
 
-        <div>
-          <label className="text-zinc-400 text-xs font-medium uppercase tracking-wider">
-            Clé API
-          </label>
-          <input
-            type="password"
-            value={apiKey}
-            onChange={e => onApiKeyChange(e.target.value)}
-            placeholder="sk-..."
-            className="w-full mt-1.5 bg-zinc-900 border border-zinc-700 rounded px-3 py-1.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-violet-500"
-          />
-        </div>
+        {provider !== 'anthropic_subscription' && (
+          <div>
+            <label className="text-zinc-400 text-xs font-medium uppercase tracking-wider">
+              Clé API
+            </label>
+            <input
+              type="password"
+              value={apiKey}
+              onChange={e => onApiKeyChange(e.target.value)}
+              placeholder="sk-..."
+              className="w-full mt-1.5 bg-zinc-900 border border-zinc-700 rounded px-3 py-1.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-violet-500"
+            />
+          </div>
+        )}
 
         <div>
           <label className="text-zinc-400 text-xs font-medium uppercase tracking-wider">
