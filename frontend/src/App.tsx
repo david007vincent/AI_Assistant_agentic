@@ -50,6 +50,7 @@ export default function App() {
   const [provider, setProvider] = useState<Provider>('anthropic')
   const [apiKey, setApiKey] = useState('')
   const [selectedModel, setSelectedModel] = useState('claude-sonnet-4-6')
+  const [sidebarOpen, setSidebarOpen] = useState(true)
 
   const { messages, streaming, send, clear } = useChat()
 
@@ -132,6 +133,7 @@ export default function App() {
     description: string
     icon: string
     system_prompt: string
+    category?: string
   }) => {
     if (!token) return
     const res = await fetch(`${API}/agents`, {
@@ -148,6 +150,22 @@ export default function App() {
       return
     }
     await reloadAgents()
+  }
+
+  const handleUpdateAgentCategory = async (agentId: string, category: string) => {
+    if (!token) return
+    const res = await fetch(`${API}/agents/${agentId}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ category }),
+    })
+    if (res.ok) {
+      const updated = await res.json()
+      setAgents(prev => prev.map(a => a.id === agentId ? { ...a, category: updated.category } : a))
+    }
   }
 
   const handleDeleteAgent = async (agentId: string) => {
@@ -167,25 +185,42 @@ export default function App() {
 
   return (
     <div className="flex h-screen bg-[#0f0f11]">
-      <Sidebar
-        mode={mode}
-        onModeChange={setMode}
-        agents={agents}
-        selectedAgent={selectedAgent}
-        onSelectAgent={id => { setSelectedAgent(id); clear() }}
-        provider={provider}
-        onSelectProvider={handleSelectProvider}
-        apiKey={apiKey}
-        onApiKeyChange={setApiKey}
-        models={models}
-        selectedModel={selectedModel}
-        onSelectModel={setSelectedModel}
-        onClear={clear}
-        onCreateAgent={handleCreateAgent}
-        onDeleteAgent={handleDeleteAgent}
-        user={user}
-        onLogout={logout}
-      />
+      <div className="relative h-full flex-shrink-0">
+        <div className={`transition-all duration-300 overflow-hidden h-full ${sidebarOpen ? 'w-64' : 'w-0'}`}>
+          <Sidebar
+            mode={mode}
+            onModeChange={setMode}
+            agents={agents}
+            selectedAgent={selectedAgent}
+            onSelectAgent={id => { setSelectedAgent(id); clear() }}
+            provider={provider}
+            onSelectProvider={handleSelectProvider}
+            apiKey={apiKey}
+            onApiKeyChange={setApiKey}
+            models={models}
+            selectedModel={selectedModel}
+            onSelectModel={setSelectedModel}
+            onClear={clear}
+            onCreateAgent={handleCreateAgent}
+            onDeleteAgent={handleDeleteAgent}
+            onUpdateAgentCategory={handleUpdateAgentCategory}
+            user={user}
+            onLogout={logout}
+          />
+        </div>
+        <button
+          onClick={() => setSidebarOpen(v => !v)}
+          className="absolute top-1/2 -translate-y-1/2 -right-3 z-20 w-6 h-10 bg-zinc-800 border border-zinc-700 rounded-r-md flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-700 transition-colors"
+          title={sidebarOpen ? 'Masquer le panneau' : 'Afficher le panneau'}
+        >
+          <svg
+            className={`w-3 h-3 transition-transform duration-300 ${sidebarOpen ? '' : 'rotate-180'}`}
+            fill="none" viewBox="0 0 24 24" stroke="currentColor"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+      </div>
 
       <div className="flex-1 flex flex-col min-w-0">
         {mode === 'chat' ? (

@@ -139,6 +139,7 @@ class UserAgent(Base):
     description: Mapped[str] = mapped_column(String(256), default="")
     system_prompt: Mapped[str] = mapped_column(Text)
     icon: Mapped[str] = mapped_column(String(16), default="🤖")
+    category: Mapped[str] = mapped_column(String(64), server_default="Général", default="Général")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     user: Mapped["User"] = relationship(back_populates="agents")

@@ -14,6 +14,7 @@ interface Props {
     description: string
     icon: string
     system_prompt: string
+    category?: string
   }) => Promise<void>
 }
 

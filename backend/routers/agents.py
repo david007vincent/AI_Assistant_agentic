@@ -16,6 +16,11 @@ class AgentCreate(BaseModel):
     description: str = ""
     icon: str = "🤖"
     system_prompt: str
+    category: str = "Général"
+
+
+class AgentPatch(BaseModel):
+    category: str
 
 
 def _serialize_agent(agent: UserAgent):
@@ -25,6 +30,7 @@ def _serialize_agent(agent: UserAgent):
         "description": agent.description,
         "icon": agent.icon,
         "system_prompt": agent.system_prompt,
+        "category": agent.category or "Général",
     }
 
 
@@ -52,11 +58,28 @@ async def create_agent(
         description=data.description.strip(),
         icon=(data.icon or "🤖").strip()[:8],
         system_prompt=data.system_prompt.strip(),
+        category=data.category.strip() or "Général",
     )
     session.add(agent)
     await session.commit()
     await session.refresh(agent)
     return _serialize_agent(agent)
+
+
+@router.patch("/{agent_id}")
+async def patch_agent(
+    agent_id: str,
+    data: AgentPatch,
+    user: User = Depends(current_active_user),
+    session: AsyncSession = Depends(get_async_session),
+):
+    target = await find_user_agent(user.id, agent_id, session)
+    if not target:
+        raise HTTPException(status_code=404, detail="Agent introuvable")
+    target.category = data.category.strip() or "Général"
+    await session.commit()
+    await session.refresh(target)
+    return _serialize_agent(target)
 
 
 @router.delete("/{agent_id}")

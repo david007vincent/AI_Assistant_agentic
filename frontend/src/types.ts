@@ -4,6 +4,7 @@ export interface Agent {
   description: string
   icon: string
   system_prompt?: string
+  category?: string
 }
 
 export interface Model {

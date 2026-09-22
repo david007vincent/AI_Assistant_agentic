@@ -8,6 +8,7 @@ class AgentDefinition:
     description: str
     system_prompt: str
     icon: str
+    category: str = "Général"
 
 
 AGENTS: dict[str, AgentDefinition] = {

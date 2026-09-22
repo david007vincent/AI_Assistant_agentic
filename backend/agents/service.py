@@ -22,6 +22,7 @@ async def get_or_seed_user_agents(user_id, session: AsyncSession) -> list[UserAg
                 description=base_agent.description,
                 system_prompt=base_agent.system_prompt,
                 icon=base_agent.icon,
+                category=base_agent.category,
             )
         )
     await session.commit()

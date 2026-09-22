@@ -9,7 +9,7 @@ from fastapi_users import schemas
 from agents.definitions import AGENTS
 from agents.service import find_user_agent
 from auth.users import auth_backend, current_active_user, fastapi_users
-from db.database import async_session_maker, create_db
+from db.database import async_session_maker, create_db, migrate_db
 from db.models import User
 from providers.factory import get_provider
 from routers.agents import router as agents_router
@@ -21,6 +21,7 @@ from routers.projects import router as projects_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await create_db()
+    await migrate_db()
     yield
 
 
